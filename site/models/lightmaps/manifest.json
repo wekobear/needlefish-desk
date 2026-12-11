@@ -1,0 +1,36 @@
+{
+ "gamma": 2.2,
+ "layers": [
+  "base",
+  "screenbar",
+  "nightlight",
+  "floor",
+  "shelf",
+  "closed"
+ ],
+ "sizes": {
+  "desk": 2048,
+  "decor": 2048,
+  "room": 2048
+ },
+ "maps": {
+  "LM_decor__base": 4.550040085525513,
+  "LM_decor__closed": 4.5109586204528815,
+  "LM_decor__floor": 5.130517919979095,
+  "LM_decor__nightlight": 6.348824081878662,
+  "LM_decor__screenbar": 2.780949000892639,
+  "LM_decor__shelf": 264.62012926513665,
+  "LM_desk__base": 2.2799125984191893,
+  "LM_desk__closed": 2.3532804431533814,
+  "LM_desk__floor": 7.810124382476807,
+  "LM_desk__nightlight": 9.731631342468262,
+  "LM_desk__screenbar": 30.717701034545897,
+  "LM_desk__shelf": 2.4275080624389647,
+  "LM_room__base": 0.1991886043715477,
+  "LM_room__closed": 0.38050474035143855,
+  "LM_room__floor": 3.997921780738831,
+  "LM_room__nightlight": 5.896018339996338,
+  "LM_room__screenbar": 0.48273432778716086,
+  "LM_room__shelf": 15.762279606323245
+ }
+}

@@ -1,0 +1,1242 @@
+/*
+  The interface over the scene.
+  The scene is the page; the interface only names things. Three materials:
+    · words laid straight on the scene, in a tinted off-white with a soft dark halo behind them;
+    · plates: everything that can be pressed is a chip of light paper with dark printing, 44 px
+      tall (a touch target), which grows by 4 % under the pointer with an ease-out of 0.2 s;
+    · two full-screen surfaces that hide what is under them: the loading sheet and the List.
+  Space Mono for words, Syne for the name, Inter on the plates.
+*/
+
+/* ------------------------------------------------------------------------------------------------ tokens */
+:root {
+  --cream: rgb(241, 236, 228);
+  --cream-dim: rgba(241, 236, 228, 0.62);
+  --night: rgb(13, 12, 11);
+  --hair: rgba(241, 236, 228, 0.12);
+  --chip: rgb(220, 219, 216);
+  --chip-hi: rgb(244, 243, 240);
+  --chip-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+  --graphite: rgb(18, 18, 18);
+  --graphite-soft: rgb(109, 108, 105);
+  --graphite-faint: rgb(156, 154, 150);
+  --halo: 0 1px 2px rgba(0, 0, 0, 0.55), 0 0 18px rgba(0, 0, 0, 0.45);
+  --type-mono: "Space Mono", ui-monospace, Menlo, monospace;
+  --type-sans: "Inter", "Helvetica Neue", Arial, system-ui, sans-serif;
+  --type-display: "Syne", system-ui, sans-serif;
+  --ease-lift: cubic-bezier(0.77, 0.02, 0.24, 1.02);
+}
+
+/* ------------------------------------------------------------------------------------------------- base */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background-color: var(--night);
+  color: var(--cream);
+  font: 12px/1.5 var(--type-mono);
+  overflow: hidden;
+}
+
+/* the scene's own canvas: gestures belong to the page, not to the browser */
+canvas {
+  display: block;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* the page's plain twin (for search engines and screen readers): in the document, out of sight */
+.seo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* a plain dark sheet from first paint until the loading screen takes over */
+#boot {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  background-color: var(--night);
+}
+
+/* what the script hides by attribute stays hidden, even where its class gives it a display */
+#hint[hidden],
+#motion[hidden],
+.switch[hidden],
+.burger[hidden],
+.card .link[hidden] {
+  display: none;
+}
+
+/* ------------------------------------------------------------------------------------------------ plates */
+/* the big plates: the Back button, the tilt button, the Desk / List switch, the burger */
+.plate,
+.burger {
+  all: unset;
+  cursor: pointer;
+}
+
+.plate,
+.switch,
+.burger {
+  position: fixed;
+  box-sizing: border-box;
+  height: 44px;
+  border-radius: 14px;
+  background-color: var(--chip);
+  box-shadow: var(--chip-shadow);
+}
+
+.plate {
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  font: 500 15px/1 var(--type-sans);
+  letter-spacing: -0.01em;
+  color: var(--graphite);
+  transition: transform 0.2s ease;
+}
+
+#back {
+  bottom: 14px;
+  left: 14px;
+  z-index: 2;
+  display: none;             /* shown by the script, as a flex box, while the camera is in a close-up */
+}
+
+#motion {
+  right: 14px;
+  bottom: 14px;
+  z-index: 2;
+}
+
+/* under the pointer a plate grows by 4 % (the burger and the tablet's buttons by 5 %) */
+.plate:hover,
+.list .btn:hover,
+.card .link:hover {
+  transform: scale(104%);
+}
+
+.burger:hover,
+.reel-controls button:hover {
+  transform: scale(105%);
+}
+
+/* the keyboard's focus ring: light outside a plate, dark inside one */
+.plate:focus-visible,
+.burger:focus-visible,
+.list .btn:focus-visible,
+.card .link:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 3px;
+}
+
+.reel-controls button:focus-visible {
+  outline: 2px solid var(--cream);
+  outline-offset: 2px;
+}
+
+.switch button:focus-visible {
+  border-radius: 10px;
+  outline: 2px solid var(--graphite);
+  outline-offset: -2px;
+}
+
+.menu .close:focus-visible,
+.menu li a:focus-visible,
+.menu li button:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--graphite);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------------------- the loading screen */
+/* a dark sheet; a bar across the middle that comes into focus as it grows; a large count bottom right */
+.ldr {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  overflow: hidden;
+}
+
+.ldr .wrap {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 100%;
+  overflow: hidden;
+  transition: height 800ms var(--ease-lift);
+}
+
+.ldr .sheet {
+  position: absolute;
+  bottom: 0;
+  left: -10%;
+  width: 120%;
+  height: 100vh;
+  height: 100dvh;
+  background-color: var(--night);
+  transition:
+    bottom 800ms var(--ease-lift),
+    border-radius 800ms var(--ease-lift);
+}
+
+/* the sheet's content lies in the middle ten of twelve columns */
+.ldr .content {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% / 12);
+  width: calc(100% * 10 / 12);
+  box-sizing: border-box;
+  padding: 14px 16px;
+  font-family: var(--type-sans);
+  color: var(--cream);
+}
+
+.ldr .bar {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  width: 0;
+  height: 4px;
+  margin-top: -2px;
+  background-color: var(--cream);
+  filter: blur(10px);
+  will-change: width, filter;
+}
+
+.ldr .count {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
+  display: flex;
+  align-items: baseline;
+  font: 300 clamp(96px, 18vw, 260px)/0.8 var(--type-sans);
+  letter-spacing: -0.06em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ldr .count small {
+  font-size: 0.24em;
+  letter-spacing: -0.02em;
+  margin-left: 0.06em;
+}
+
+/* the lift: the sheet's window closes to a hair and the sheet's lower edge rounds off */
+.ldr.lift .wrap {
+  height: 2px;
+}
+
+.ldr.lift .sheet {
+  bottom: 10px;
+  border-radius: 50%;
+}
+
+.ldr.gone {
+  display: none;
+}
+
+/* ------------------------------------------------------------------- words on the scene */
+.ui {
+  position: fixed;
+  z-index: 2;
+  font: 12px/1.5 var(--type-mono);
+  color: var(--cream);
+  text-shadow: var(--halo);
+}
+
+.ui a,
+.ui button {
+  all: unset;
+  cursor: pointer;
+}
+
+.ui a:hover,
+.ui button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ui a:focus-visible,
+.ui button:focus-visible {
+  outline: 1px solid var(--cream);
+  outline-offset: 3px;
+}
+
+/* the line of help under the scene: what can be done where the camera is */
+#hint {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  z-index: 2;
+  transform: translate(-50%, 0);
+  font-size: 11px;
+  color: var(--cream-dim);
+  text-shadow: var(--halo);
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+
+#hint.off {
+  opacity: 0;
+}
+
+/* the name and the role, large in the middle, stepping aside (up by 12 px, fading over 0.6 s) once
+   the visitor starts */
+.intro {
+  top: 16%;
+  left: 50%;
+  width: calc(100vw - 40px);
+  transform: translate(-50%, 0);
+  text-align: center;
+  pointer-events: none;
+  transition:
+    opacity 0.6s ease,
+    transform 0.6s ease;
+}
+
+.intro.gone {
+  opacity: 0;
+  transform: translate(-50%, -12px);
+}
+
+.intro h1 {
+  margin: 0;
+  font: 800 clamp(22px, 6.2vw, 96px)/1 var(--type-display);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.intro .role {
+  margin: 12px 0 0;
+  font: 400 clamp(13px, 1.4vw, 17px)/1.3 var(--type-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.intro p {
+  margin-top: 22px;
+  font-size: 13px;
+}
+
+.intro .hint {
+  margin-top: 12px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cream-dim);
+}
+
+/* the label that follows the cursor over whatever answers a click; the script places it */
+.label {
+  top: 0;
+  left: 0;
+  opacity: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.label.on {
+  opacity: 1;
+}
+
+/* ------------------------------------------------------------------------- the switch */
+/* Desk | List, top left: two modes on one plate; the lighter pill is the mode shown */
+.switch {
+  top: 14px;
+  left: 14px;
+  z-index: 7;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+}
+
+.switch .pill {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 10px;
+  background-color: var(--chip-hi);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  transition: transform 0.25s ease;
+}
+
+.switch.second .pill {
+  transform: translate(100%, 0);
+}
+
+.switch button {
+  all: unset;
+  position: relative;
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+  padding: 0 16px;
+  font: 500 15px/1 var(--type-sans);
+  letter-spacing: -0.01em;
+  color: var(--graphite-soft);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.switch button:hover,
+.switch button[aria-pressed="true"] {
+  color: var(--graphite);
+}
+
+.switch button[aria-pressed="true"] {
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------------------- the menu */
+/* the burger, top right, and the card it opens: three large entries on a plate */
+
+/* ---------------------------------------------------------------------------- the menu */
+.burger {
+  top: 14px;
+  right: 14px;
+  z-index: 7;
+  width: 44px;
+  display: grid;
+  place-content: center;
+  gap: 6px;
+  transition:
+    transform 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.burger i {
+  display: block;
+  width: 18px;
+  height: 2px;
+  border-radius: 1px;
+  background-color: var(--graphite);
+}
+
+.burger.hide {
+  opacity: 0%;
+  pointer-events: none;
+}
+
+/* closed, it is out of sight at 94 %; opening brings it to full size over 0.2 s, closing keeps it
+   in sight until it has faded */
+.menu {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 8;
+  width: min(260px, calc(100vw - 28px));
+  box-sizing: border-box;
+  padding: 22px 24px 24px;
+  border-radius: 20px;
+  background-color: var(--chip);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.35);
+  color: var(--graphite);
+  transform: scale(0.94);
+  transform-origin: top right;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    visibility 0s 0.2s;
+}
+
+.menu.open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+.menu .head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.menu .head span {
+  font: 400 11px/1 var(--type-mono);
+  letter-spacing: 0.14em;
+  color: var(--graphite-soft);
+}
+
+/* the close cross: two 18 px strokes, one at 45°, one at -45° */
+.menu .close {
+  all: unset;
+  position: relative;
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+}
+
+.menu .close::before,
+.menu .close::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  left: 1px;
+  width: 18px;
+  height: 1.6px;
+  background-color: var(--graphite);
+  transform: rotate(45deg);
+}
+
+.menu .close::after {
+  transform: rotate(315deg);
+}
+
+.menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none outside;
+}
+
+.menu li a,
+.menu li button {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 3px 0;
+  font: 500 26px/1.22 var(--type-sans);
+  letter-spacing: -0.02em;
+  color: var(--graphite);
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.menu li a:hover,
+.menu li button:hover {
+  color: rgb(85, 83, 79);
+}
+
+/* the entry of the page already shown: greyed, marked with a dot on the right */
+.menu li .current {
+  color: var(--graphite-faint);
+  cursor: default;
+}
+
+.menu li .current::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--graphite-faint);
+}
+
+/* ---------------------------------------------------------------------------- the List */
+/* the same work as plain text, full screen; it fades in over 0.5 s while its content rises 10 px */
+.list {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  overflow-y: auto;
+  background-color: var(--night);
+  text-shadow: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.5s ease,
+    visibility 0s 0.5s;
+}
+
+.list.open {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.5s ease;
+}
+
+.list .wrap {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 88px 20px 64px;
+  transform: translate(0, 10px);
+  transition: transform 0.6s ease;
+}
+
+.list.open .wrap {
+  transform: none;
+}
+
+.list h1 {
+  margin: 0 0 8px;
+  font: 700 clamp(26px, 4.4vw, 40px)/1.1 var(--type-mono);
+  letter-spacing: -0.02em;
+}
+
+.list h2 {
+  margin: 48px 0 8px;
+  font: 400 11px/1 var(--type-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--cream-dim);
+}
+
+/* the measures: about 70 characters a line for the notes, just under 80 for a project's summary */
+.list .about {
+  max-width: 520px;
+  margin: 0 0 4px;
+  color: var(--cream-dim);
+}
+
+.list .note {
+  margin-top: 28px;
+  color: var(--cream-dim);
+}
+
+.list .credits {
+  margin-top: 48px;
+  font-size: 11px;
+  color: var(--cream-dim);
+}
+
+.list .credits p {
+  margin: 0 0 4px;
+}
+
+.list ol {
+  margin: 0;
+  padding: 0;
+  list-style: none outside;
+}
+
+/* a row: its two-digit number in a 32 px column, its body to the right of it */
+.list li {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: 0 12px;
+  padding: 18px 0;
+  border-top: 1px solid var(--hair);
+  transition: opacity 0.25s ease;
+}
+
+/* with the pointer in the list, the rows it is not on step back */
+.list ol:hover li:not(:hover) {
+  opacity: 0.45;
+}
+
+.list li .n {
+  padding-top: 3px;
+  color: var(--cream-dim);
+}
+
+.list li b {
+  display: block;
+  font: 700 19px/1.3 var(--type-mono);
+  letter-spacing: -0.01em;
+}
+
+.list li .meta {
+  margin: 2px 0 6px;
+  font-size: 11px;
+  color: var(--cream-dim);
+}
+
+.list li p {
+  max-width: 560px;
+  margin-bottom: 16px;
+}
+
+/* a row's cover: only where a finger cannot hover (see narrow windows) */
+.list li .thumb {
+  display: none;
+}
+
+.list .links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 16px;
+}
+
+.list .links.personal {
+  margin-top: 32px;
+}
+
+/* the small plates (40 px): the List's buttons and the caption's link */
+.card .link {
+  all: unset;
+  margin-top: 4px;
+  box-shadow: var(--chip-shadow);
+  text-shadow: none;
+  cursor: pointer;
+}
+
+.list .btn,
+.card .link {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 12px;
+  background-color: var(--chip);
+  font: 500 15px/1 var(--type-sans);
+  letter-spacing: -0.01em;
+  color: var(--graphite);
+  transition: transform 0.2s ease;
+}
+
+/* a plate's label is never underlined, hovered or not (the words laid on the scene are) */
+.list .btn,
+.list .btn:hover {
+  text-decoration: none;
+}
+
+/* a project's cover, shown beside the cursor over the List (the script moves it and switches it on) */
+.cover {
+  top: 0;
+  left: 0;
+  z-index: 5;
+  width: 300px;
+  aspect-ratio: 4 / 3;
+  border-radius: 4px;
+  object-fit: cover;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+  text-shadow: none;
+  opacity: 0;
+  pointer-events: none;
+  transform: scale(0.96);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+.cover.on {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------------------------------------------------------------------------- the caption */
+/* beside a thing in its close-up: plain text behind a hairline on its left, no panel. Closed, it is
+   also out of sight for the keyboard: its buttons are not stops on the way to the next thing */
+.card {
+  position: fixed;
+  z-index: 2;
+  width: min(300px, calc(100vw - 40px));
+  box-sizing: border-box;
+  padding: 2px 0 2px 14px;
+  border-left: 1px solid rgba(241, 236, 228, 0.55);
+  font: 12px/1.55 var(--type-mono);
+  color: var(--cream);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate(0, 6px);
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease,
+    visibility 0s 0.3s;
+}
+
+.card.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
+}
+
+.card .from {
+  margin-bottom: 4px;
+  font-size: 11px;
+  color: var(--cream-dim);
+}
+
+.card .title {
+  margin-bottom: 6px;
+  font: 800 19px/1.15 var(--type-display);
+}
+
+.card .title:empty {
+  display: none;
+}
+
+.card p {
+  margin: 0 0 10px;
+}
+
+.card .close {
+  all: unset;
+  position: absolute;
+  top: -2px;
+  right: 0;
+  padding: 2px 4px;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--cream-dim);
+  cursor: pointer;
+}
+
+.card .close:focus-visible {
+  outline: 1px solid var(--cream);
+}
+
+/* ------------------------------------------------------------- live layers and sheets */
+/* a live page laid over a screen (CSS3D): hidden until the camera is at that screen; then it fades in
+   over 0.35 s. The renderer's own elements take no clicks: only the page at the end of the chain does
+   (layer > view > camera element > page) */
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 0.35s ease,
+    visibility 0s 0.35s;
+}
+
+.layer.open {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.35s ease;
+}
+
+.layer.open > * > * > * {
+  pointer-events: auto;
+}
+
+/* On a phone the same pages are full-screen black sheets, with a Back plate floating at the bottom.
+   They are direct children of the page: the loading screen has a "sheet" of its own inside it. */
+body > .sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: none;
+  background-color: #000;
+}
+
+body > .sheet.open {
+  display: block;
+}
+
+.sheet .sheet-close {
+  bottom: 14px;
+  left: 50%;
+  z-index: 4;
+  transform: translate(-50%, 0);
+}
+
+.sheet .sheet-close:hover {
+  transform: translate(-50%, 0) scale(104%);
+}
+
+/* -------------------------------------------------------------------------------- the chat */
+/* the laptop's chat (and, on a phone, the same on its sheet): warm paper, dark ink, hairlines; the
+   only warm colour is the avatar */
+.chat {
+  --paper: rgb(244, 243, 240);
+  --line: rgb(226, 224, 219);
+  --wash: rgb(232, 230, 225);
+  --edge: rgb(220, 218, 213);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: visible;
+  background-color: var(--paper);
+  font: 15px/1.5 var(--type-sans);
+  color: var(--graphite);
+}
+
+.chat * {
+  box-sizing: border-box;
+}
+
+/* who is talking: a round avatar in a warm gradient, the name and a status line whose first
+   character (the dot) is green */
+.chat header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.chat header .avatar {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgb(246, 160, 78), rgb(226, 98, 28));
+}
+
+.chat header b {
+  display: block;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.chat header small {
+  display: block;
+  font: 400 11px/1.4 var(--type-mono);
+  letter-spacing: 0.06em;
+  color: rgb(118, 116, 111);
+}
+
+.chat header small::first-letter {
+  color: rgb(60, 180, 106);
+}
+
+.chat .log {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px 22px;
+  overflow-y: auto;
+}
+
+/* the bubbles: rounded, with the corner nearest its speaker pulled in */
+.chat .msg {
+  max-width: 78%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  white-space: pre-wrap;
+}
+
+.chat .bot {
+  align-self: flex-start;
+  border: 1px solid var(--wash);
+  border-bottom-left-radius: 5px;
+  background-color: #fff;
+}
+
+.chat .me {
+  align-self: flex-end;
+  border-bottom-right-radius: 5px;
+  background-color: var(--graphite);
+  color: rgb(247, 246, 243);
+}
+
+.chat .typing {
+  font-style: italic;
+  color: var(--graphite-faint);
+}
+
+/* the buttons under an answer */
+.chat .acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-self: flex-start;
+  gap: 6px;
+}
+
+.chat .acts button,
+.chat .chips button {
+  all: unset;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.chat .acts button {
+  background-color: var(--wash);
+  color: var(--graphite);
+}
+
+.chat .acts button:hover {
+  background-color: var(--chip);
+}
+
+/* the suggested questions: one row that scrolls sideways between two round arrows; whichever end has
+   more chips beyond it fades out over 28 px */
+.chat .chips-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 22px 14px;
+}
+
+.chat .chips {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+
+.chat .chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chat .chips.more-left {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px);
+  mask-image: linear-gradient(to right, transparent, #000 28px);
+}
+
+.chat .chips.more-right {
+  -webkit-mask-image: linear-gradient(to left, transparent, #000 28px);
+  mask-image: linear-gradient(to left, transparent, #000 28px);
+}
+
+.chat .chips.more-left.more-right {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+}
+
+.chat .chips button {
+  flex: none;
+  border: 1px solid var(--edge);
+  background-color: #fff;
+  color: var(--graphite);
+  white-space: nowrap;
+}
+
+.chat .chips button:hover,
+.chat .chip-arrow:hover:not(:disabled) {
+  border-color: var(--graphite);
+}
+
+.chat .chip-arrow {
+  all: unset;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  background-color: #fff;
+  font-size: 17px;
+  line-height: 1;
+  color: var(--graphite);
+  cursor: pointer;
+  transition:
+    opacity 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.chat .chip-arrow:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* the field at the bottom and its round send button */
+.chat form {
+  display: flex;
+  gap: 8px;
+  padding: 12px 22px 18px;
+  border-top: 1px solid var(--line);
+}
+
+.chat input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 999px;
+  outline: none;
+  background-color: #fff;
+  font: 15px/1.5 var(--type-sans);
+  color: var(--graphite);
+}
+
+.chat input::placeholder {
+  color: var(--graphite-faint);
+}
+
+.chat input:focus {
+  border-color: var(--graphite);
+}
+
+.chat form button {
+  all: unset;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: var(--graphite);
+  font-weight: 600;
+  color: rgb(247, 246, 243);
+  cursor: pointer;
+}
+
+.chat form button:focus-visible,
+.chat .chips button:focus-visible,
+.chat .acts button:focus-visible,
+.chat .chip-arrow:focus-visible {
+  outline: 2px solid var(--graphite);
+  outline-offset: 1px;
+}
+
+/* on a phone the chat fills its sheet and leaves room for the Back plate */
+.sheet .chat {
+  width: 100%;
+  height: 100%;
+  padding-bottom: 56px;
+}
+
+.sheet .chat .log {
+  overflow-y: auto;
+}
+
+/* ------------------------------------------------------------------ the tablet's controls */
+/* under the tablet's caption: previous loop, next loop, sound */
+.reel-controls {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.reel-controls button {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-content: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 11px;
+  background: rgba(220, 219, 216, 0.92);
+  font: 500 14px/1 var(--type-sans);
+  color: var(--graphite);
+  text-shadow: none;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.reel-controls button:focus-visible {
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------------------------------------- phone */
+@media only screen and (max-width: 640px) {
+  /* the plates come 4 px nearer the edges; the line of help rises above the Back plate and may wrap */
+  #back {
+    bottom: 10px;
+    left: 10px;
+  }
+
+  #motion {
+    right: 10px;
+    bottom: 10px;
+  }
+
+  #hint {
+    bottom: 58px;
+    width: calc(100vw - 48px);
+    text-align: center;
+    white-space: normal;
+  }
+
+  .switch {
+    top: 10px;
+    left: 10px;
+  }
+
+  .burger,
+  .menu {
+    top: 10px;
+    right: 10px;
+  }
+
+  .intro {
+    top: 12%;
+  }
+
+  .intro h1 {
+    /* the name wraps, as large as the window allows */
+    font-size: 12.5vw;
+    white-space: normal;
+  }
+
+  /* no hover on a touch screen: each row carries its own cover, and the rows do not step back */
+  .list li .thumb {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    margin-bottom: 12px;
+    border-radius: 4px;
+    object-fit: cover;
+  }
+
+  .list ol:hover li:not(:hover) {
+    opacity: 1;
+  }
+
+  .cover {
+    display: none;
+  }
+
+  /* the caption is pinned to the bottom on a dark glass (a 10 px blur), whatever side the script chose */
+  .card {
+    top: auto !important;
+    bottom: 52px;
+    left: 12px !important;
+    right: 12px;
+    width: auto;
+    padding: 14px 16px 12px;
+    border-left: 0;
+    border-radius: 14px;
+    background: rgba(13, 12, 11, 0.78);
+    text-shadow: none;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .card .close {
+    top: 10px;
+    right: 10px;
+  }
+}
+
+/* --------------------------------------------------------------------------- less motion */
+@media (prefers-reduced-motion: reduce) {
+  /* no lift: the loading sheet only fades out over 0.4 s */
+  .ldr,
+  .ldr .wrap,
+  .ldr .sheet {
+    transition: opacity 0.4s ease;
+  }
+
+  .ldr.lift {
+    opacity: 0;
+  }
+
+  .ldr.lift .wrap {
+    height: 100%;
+  }
+
+  .ldr.lift .sheet {
+    bottom: 0;
+    border-radius: 0;
+  }
+}

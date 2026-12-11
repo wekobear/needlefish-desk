@@ -1,0 +1,7 @@
+# What the scripts make again: Blender's working file and the sampled light maps, installed packages.
+/build/
+node_modules/
+__pycache__/
+.DS_Store
+# The scene files in site/models/ are kept on purpose: a full bake takes about half an hour on a GPU,
+# and the page cannot run without them.

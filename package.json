@@ -1,0 +1,20 @@
+{
+  "name": "needlefish-desk",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "A 3D desk portfolio: Blender-built scene, baked light layers, three.js viewer.",
+  "scripts": {
+    "textures": "node tools/textures.mjs",
+    "blender": "node tools/blender.mjs build",
+    "bake": "node tools/blender.mjs bake",
+    "stills": "node tools/blender.mjs stills",
+    "preview": "node tools/blender.mjs preview",
+    "build": "node tools/build.mjs",
+    "serve": "node tools/serve.mjs"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.0.0",
+    "three": "0.186.1"
+  }
+}

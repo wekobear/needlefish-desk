@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Raphael Alpert · a desk in 3D (a study replica)</title>
+<meta name="description" content="A study replica of an interactive 3D desk portfolio: every object on the desk is a project. Scene modelled and baked in Blender, drawn with three.js.">
+<meta name="author" content="Study replica">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0D0C0B">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="css/app.css">
+<script>
+// errors, console errors and unhandled rejections, kept where a test can read them (window.__errors)
+window.__errors = [];
+addEventListener("error", (e) => window.__errors.push(`${e.message} @ ${e.lineno}:${e.colno}`));
+addEventListener("unhandledrejection", (e) => window.__errors.push(`promise: ${e.reason?.stack ?? e.reason}`));
+{ const write = console.error.bind(console); console.error = (...a) => { window.__errors.push(a.map(String).join(" ").slice(0, 3000)); write(...a); }; }
+</script>
+</head>
+<body>
+<button id="back" class="plate" type="button">← Back to desk</button>
+<button id="motion" class="plate" type="button" hidden>Tilt to look</button>
+<p id="hint" hidden></p>
+<div id="boot" aria-hidden="true"></div>
+<noscript>
+  <style>#boot { display: none; }</style>
+  <main class="seo">
+    <h1>The desk of Raphael Alpert, Web Communication Designer</h1>
+    <p>This page is a desk in 3D where every object is a project. It needs JavaScript; without it there is only this text.</p>
+  </main>
+</noscript>
+<!-- the page's plain twin: the same words as the List view, for search engines and screen readers -->
+<main class="seo" id="seo"></main>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/examples/jsm/" } }
+</script>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
